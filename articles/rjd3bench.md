@@ -727,14 +727,81 @@ y_grpl <- grp(s = x, t = Y, objective = "Log")
 
 ### Cubic splines
 
-Cubic splines are piecewise cubic functions that are linked together in
-a way to guarantee smoothness at data points. Additivity constraints are
-added for benchmarking purpose and sub-period estimates are derived from
-each spline. When a sub-period indicator (or a preliminary series) is
-used, cubic splines are no longer drawn based on the low frequency data
-but the Benchmark-to-Indicator (BI ratio) is the one being smoothed.
-Sub-period estimates are then simply the product between the smoothed
-high frequency BI ratio and the indicator.
+Cubic splines are piecewise cubic polynomial functions used for
+interpolation. The individual polynomial segments are linked together at
+the observed data points, known as knots, in a way that ensures
+smoothness. In the context of benchmarking, cubic splines are used to
+interpolate lower-frequency data to obtain higher-frequency estimates.
+
+Following Burden and Faires (1997), cubic splines are defined using the
+following shifted polynomial representation:
+``` math
+S_j(u) = a_j + b_j(u-u_j) + c_j(u-u_j)^2 + d_j(u-u_j)^3,
+\quad j = 1, \ldots, K-1, 
+```
+where $`K`$ denotes the number of knots. The $`4(K-1)`$ unknown
+coefficients are derived by requiring the spline to pass through the
+observed data points while ensuring continuity of the function and its
+first two derivatives at the knots. Natural boundary conditions,
+requiring zero second derivatives at both endpoints, are additionally
+imposed to uniquely determine the spline. See Burden and Faires (1997)
+for a detailed mathematical derivation.
+
+Let $`Y_T`$, $`T=1,\ldots,m`$, denote the low-frequency benchmarks,
+$`x_t`$, $`t=1,\ldots,n`$, the high-frequency preliminary values or
+indicator (when available), and $`y_t`$ the unknown high-frequency
+target series.
+
+Cubic spline interpolation is performed on a set of points
+$`(u_j,v_j)`$, where $`u_j`$ denotes the position of the knots and
+$`v_j`$ the corresponding values to be interpolated. The construction of
+these points depends on the conversion mode and the availability of a
+high-frequency indicator.
+
+Four cases are distinguished:
+
+1.  ***Conversion = ‘Last’, ‘First’ or ‘UserDefined’, without an
+    indicator:*** The spline is fitted directly to the observed
+    benchmarks, with $`(u_j,v_j)=(t_j,Y_j)`$, where $`t_j`$ denotes the
+    high-frequency position associated with benchmark $`j`$. The
+    high-frequency estimates are obtained by evaluating the spline at
+    the missing positions.
+
+2.  ***Conversion = ‘Last’, ‘First’ or ‘UserDefined’, with an
+    indicator:*** The spline is applied to the Benchmark-to-Indicator
+    (BI) ratios, with
+    $`(u_j,v_j)=\left(t_j,\frac{Y_j}{x_{t_j}}\right)`$. The interpolated
+    BI ratios are then multiplied by the high-frequency indicator to
+    obtain the benchmarked series.
+
+3.  ***Conversion = ‘Sum’ or ‘Average’, without an indicator:*** The
+    spline is applied to the cumulative low-frequency benchmarks. Define
+    $`C_j=\sum_{k=1}^{j}Y_k`$, with $`C_0=0`$. The spline is fitted
+    through the points $`(u_j,v_j)=(jr,C_j)`$ where $`r`$ is the
+    frequency conversion ratio. The high-frequency estimates are
+    obtained as successive differences of the interpolated cumulative
+    spline. For average conversion, the resulting estimates are
+    multiplied by $`r`$.
+
+4.  ***Conversion = ‘Sum’ or ‘Average’, with an indicator:*** The spline
+    is applied to the cumulative low-frequency benchmarks as a function
+    of the cumulative high-frequency indicator. Define
+    $`X_t=\sum_{k=1}^{t}x_k`$, with $`X_0=0`$. The spline is fitted
+    through the points $`(u_j,v_j)=(X_{jr},C_j)`$. The high-frequency
+    estimates are obtained as successive differences of the interpolated
+    cumulative spline. For average conversion, the resulting estimates
+    are multiplied by $`r`$. This fourth approach can be interpreted as
+    proportional disaggregation with a time-varying coefficient:
+    $`y_t=\beta_t x_t`$, where
+    $`\beta_t=\frac{S(X_t)-S(X_{t-1})}{x_t}`$, with $`x_t\neq0`$. The
+    resulting estimates reflect the movements of the high-frequency
+    indicator while preserving the low-frequency aggregation
+    constraints.
+
+Finally, cubic splines do not inherently specify how values should be
+estimated outside the range of observed knots. In this implementation,
+linear extrapolation is performed using the slope of the spline at the
+corresponding endpoint.
 
 The method can be called through the
 [`cubicspline()`](https://rjdverse.github.io/rjd3bench/reference/cubicspline.md)
@@ -745,11 +812,13 @@ method.
 
 ``` r
 
-# Example: use cubic splines for benchmarking
-y_cs1 <- cubicspline(t = Y, nfreq = 4) # without high frequency series (smoothing)
+# Example: use of cubic splines for benchmarking
+Y <- ts(qna_data$B1G_Y_data[, "B1G_HH"], frequency = 1, start = c(2009, 1))
+
+y_cs1 <- cubicspline(t = Y, nfreq = 4, conversion = "Sum") # without a high frequency preliminary series (case 3)
 
 x <- y_cs1 + rnorm(n = length(y_cs1), mean = 0, sd = 10)
-y_cs2 <- cubicspline(s = x, t = Y) # with a high frequency preliminary series to benchmark
+y_cs2 <- cubicspline(s = x, t = Y, conversion = "Sum") # with a high frequency preliminary series (case 4)
 ```
 
 ### Cholette
@@ -1438,6 +1507,9 @@ eyd_2 <- cal_2$edays
 
 Bournay J., Laroque G. (1979). Reflexions sur la methode d’elaboration
 des comptes trimestriels. *Annales de l’Insee, n°36, pp.3-30.*
+
+Burden, R. L., Faires, J. D. (1997). Numerical Analysis (6th ed.).
+*Brooks/Cole Publishing.*
 
 Causey, B., and Trager, M.L. (1981). Derivation of Solution to the
 Benchmarking Problem: Trend Revision. *Unpublished research notes, U.S.

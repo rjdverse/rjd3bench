@@ -1,13 +1,12 @@
 # Benchmarking by means of Cubic Splines
 
-Cubic splines are piecewise cubic functions that are linked together in
-a way to guarantee smoothness at data points. Additivity constraints are
-added for benchmarking purpose and sub-period estimates are derived from
-each spline. When a preliminary series is used, cubic splines are no
-longer drawn based on the low-frequency constraint but the
-Benchmark-to-Indicator (BI ratio) is the one being smoothed. Sub-period
-estimates are then simply the product between the smoothed high
-frequency BI ratio and the preliminary series.
+Cubic splines are piecewise cubic polynomial functions that are linked
+together at the observed data points, known as knots, in a way that
+ensures smoothness. In the context of benchmarking, they are used to
+interpolate lower-frequency data to obtain higher-frequency estimates.
+Depending on the conversion mode and the availability of a
+high-frequency preliminary series, the splines are fitted to different
+values. See the package vignette for details.
 
 ## Usage
 
@@ -70,10 +69,10 @@ available in the package, see the package vignette:
 data("qna_data")
 Y <- ts(qna_data$B1G_Y_data[,"B1G_FF"], frequency = 1, start = c(2009,1))
 
-# Cubic spline without preliminary series
-y1 <- cubicspline(t = Y, nfreq = 4L)
+# Cubic splines without a preliminary series, additive conversion
+y1 <- cubicspline(t = Y, nfreq = 4L, conversion = "Sum")
 
-# Cubic spline with preliminary series
+# Cubic splines with a preliminary series, additive conversion
 x1 <- y1 + rnorm(n = length(y1), mean = 0, sd = 10)
 cubicspline(s = x1, t = Y)
 #>          Qtr1     Qtr2     Qtr3     Qtr4
@@ -90,7 +89,7 @@ cubicspline(s = x1, t = Y)
 #> 2019 5630.538 5662.939 5633.391 5587.333
 #> 2020 5474.084 5410.108 5354.577 5327.731
 
-# Cubic splines used for temporal disaggregation
+# Cubic splines used for temporal disaggregation (additive conversion)
 x2 <- ts(qna_data$TURN_Q_data[,"TURN_INDEX_FF"], frequency = 4, start = c(2009,1))
 cubicspline(s = x2, t = Y)
 #>          Qtr1     Qtr2     Qtr3     Qtr4
