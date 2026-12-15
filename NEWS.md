@@ -7,6 +7,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed 
+
+* Updated vignette and function documentation for cubic splines
 
 ## [3.2.0] - 2026-11-26
 
